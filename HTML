@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>City Life RP: GLOBAL UPDATE</title>
+    <style>
+        :root { --main-bg: #121212; --panel-bg: #1e1e1e; --accent: #00e676; --danger: #ff5252; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--main-bg); color: #fff; margin: 0; padding: 20px; }
+        .game-wrapper { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: 250px 1fr; gap: 20px; }
+        
+        /* Статистика */
+        .sidebar { background: var(--panel-bg); padding: 20px; border-radius: 15px; border-left: 5px solid var(--accent); height: fit-content; }
+        .stat-item { margin-bottom: 15px; font-size: 0.9em; color: #bbb; }
+        .stat-value { display: block; font-size: 1.4em; color: #fff; font-weight: bold; }
+        
+        /* Основная часть */
+        .content { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .card { background: var(--panel-bg); padding: 15px; border-radius: 12px; transition: 0.2s; }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        
+        /* Прогресс-бары */
+        .progress-container { background: #333; height: 10px; border-radius: 5px; margin: 10px 0; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--accent); transition: width 0.3s; }
+        
+        button { background: #333; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 5px; font-weight: bold; }
+        button:hover:not(:disabled) { background: #444; border: 1px solid var(--accent); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-crime { color: var(--danger); }
+        
+        .log-box { grid-column: span 2; background: #000; height: 120px; border-radius: 10px; padding: 10px; font-family: monospace; overflow-y: auto; color: #00ff41; border: 1px solid #333; }
+        .badge { font-size: 0.7em; padding: 2px 6px; border-radius: 4px; background: var(--accent); color: #000; margin-left: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+    <div class="sidebar">
+        <h2>Профиль</h2>
+        <div class="stat-item">Баланс: <span class="stat-value" id="money">0$</span></div>
+        <div class="stat-item">Энергия: <div class="progress-container"><div id="energy-bar" class="progress-fill" style="width: 100%"></div></div></div>
+        <div class="stat-item">Фракция: <span id="faction" class="stat-value">Гражданский</span></div>
+        <div class="stat-item">Транспорт: <span id="car" class="stat-value">Пешком</span></div>
+        <div class="stat-item">Опыт (XP): <span id="xp" class="stat-value">0</span></div>
+    </div>
+
+    <div class="content">
+        <div class="card">
+            <h3>🏢 Работа <span id="job-rank" class="badge">Ур. 1</span></h3>
+            <p id="job-name">Разнорабочий</p>
+            <button onclick="actions.work()">Работать (-15⚡)</button>
+            <button onclick="actions.promote()">Повышение (250$)</button>
+        </div>
+
+        <div class="card">
+            <h3>🥷 Криминал</h3>
+            <p>Шанс успеха: 60%</p>
+            <button class="btn-crime" onclick="actions.rob()">Ограбить магазин</button>
+            <button onclick="actions.bribe()" id="bribe-btn" style="display:none">Дать взятку (500$)</button>
+        </div>
+
+        <div class="card">
+            <h3>🍔 Магазин 24/7</h3>
+            <button onclick="actions.buyItem('burger', 50)">Купить бургер (+40⚡) - 50$</button>
+            <button onclick="actions.buyItem('coffee', 30)">Кофе (+20⚡) - 30$</button>
+        </div>
+
+        <div class="card">
+            <h3>🏎️ Автосалон</h3>
+            <button onclick="actions.buyCar('BMW M5', 15000)">BMW M5 - 15,000$</button>
+            <button onclick="actions.buyCar('Bugatti', 100000)">Bugatti - 100,000$</button>
+        </div>
+
+        <div class="log-box" id="log">Добро пожаловать в Обновление 2.0!</div>
+        
+        <button style="background: #222; grid-column: span 2;" onclick="core.reset()">Полный сброс данных</button>
+    </div>
+</div>
+
+<script>
+// Ядро системы сохранения (localStorage)
+const core = {
+    state: {
+        money: 100,
+        energy: 100,
+        xp: 0,
+        jobLvl: 1,
+        jobTitle: "Новичок",
+        faction: "Гражданский",
+        car: "Пешком",
+        isWanted: false
+    },
+
+    save() {
+        localStorage.setItem('city_rp_v2', JSON.stringify(this.state));
+        this.updateUI();
+    },
+
+    load() {
+        const data = localStorage.getItem('city_rp_v2');
+        if (data) this.state = JSON.parse(data);
+        this.updateUI();
+    },
+
+    updateUI() {
+        document.getElementById('money').innerText = this.state.money + '$';
+        document.getElementById('xp').innerText = this.state.xp;
+        document.getElementById('faction').innerText = this.state.faction;
+        document.getElementById('car').innerText = this.state.car;
+        document.getElementById('job-rank').innerText = 'Ур. ' + this.state.jobLvl;
+        document.getElementById('job-name').innerText = this.state.jobTitle;
+        document.getElementById('energy-bar').style.width = this.state.energy + '%';
+        document.getElementById('bribe-btn').style.display = this.state.isWanted ? 'block' : 'none';
+    },
+
+    log(msg, type = 'info') {
+        const l = document.getElementById('log');
+        const color = type === 'error' ? '#ff5252' : '#00ff41';
+        l.innerHTML = `<div>[${new Date().toLocaleTimeString()}] <span style="color:${color}">${msg}</span></div>` + l.innerHTML;
+    },
+
+    reset() { if(confirm('Сбросить всё?')) { localStorage.clear(); location.reload(); } }
+};
+
+// Игровые действия
+const actions = {
+    work() {
+        if (core.state.energy < 15) return core.log("Вы слишком устали! Поешьте.", "error");
+        
+        let pay = core.state.jobLvl * 60;
+        core.state.money += pay;
+        core.state.energy -= 15;
+        core.state.xp += 10;
+        core.log(`Вы отработали смену. Получено: ${pay}$ и 10 XP`);
+        core.save();
+    },
+
+    promote() {
+        let cost = core.state.jobLvl * 250;
+        if (core.state.money >= cost) {
+            core.state.money -= cost;
+            core.state.jobLvl++;
+            const titles = ["Новичок", "Опытный", "Специалист", "Мастер", "Босс"];
+            core.state.jobTitle = titles[Math.min(core.state.jobLvl-1, 4)];
+            core.log("Уровень повышен! Ваша зарплата выросла.");
+            core.save();
+        } else core.log("Нужно больше денег!", "error");
+    },
+
+    rob() {
+        if (core.state.energy < 30) return core.log("Нет сил на дело...", "error");
+        core.state.energy -= 30;
+        
+        if (Math.random() > 0.4) {
+            let loot = Math.floor(Math.random() * 500) + 200;
+            core.state.money += loot;
+            core.log(`Успех! Вы вынесли из кассы ${loot}$`);
+        } else {
+            core.state.isWanted = true;
+            core.log("Вас заметила полиция! Срочно дайте взятку или вы не сможете работать.", "error");
+        }
+        core.save();
+    },
+
+    bribe() {
+        if (core.state.money >= 500) {
+            core.state.money -= 500;
+            core.state.isWanted = false;
+            core.log("Дело закрыто. Вы чисты перед законом.");
+            core.save();
+        } else core.log("Недостаточно денег на взятку!", "error");
+    },
+
+    buyItem(item, price) {
+        if (core.state.money >= price) {
+            core.state.money -= price;
+            if (item === 'burger') core.state.energy = Math.min(100, core.state.energy + 40);
+            if (item === 'coffee') core.state.energy = Math.min(100, core.state.energy + 20);
+            core.log(`Вы купили ${item}. Энергия восстановлена.`);
+            core.save();
+        } else core.log("Денег нет даже на еду...", "error");
+    },
+
+    buyCar(name, price) {
+        if (core.state.money >= price) {
+            core.state.money -= price;
+            core.state.car = name;
+            core.log(`Поздравляем с покупкой ${name}!`);
+            core.save();
+        } else core.log("Накопите еще немного.", "error");
+    }
+};
+
+// Запуск
+core.load();
+</script>
+
+</body>
+</html>
